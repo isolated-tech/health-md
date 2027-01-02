@@ -8,8 +8,12 @@ Runs in the portable contracts lane; no SDK, Gradle, or fdroidserver is required
 """
 from __future__ import annotations
 
+import os
 from pathlib import Path
 import re
+import shutil
+import subprocess
+import tempfile
 import unittest
 
 
@@ -92,6 +96,57 @@ class FdroidListingTest(unittest.TestCase):
         self.assertTrue(link.is_symlink(), f"{link} must link to the listing")
         self.assertEqual(link.resolve(), self.LISTING.parents[1].resolve())
         self.assertTrue((link / "metadata/android/en-US/title.txt").is_file())
+
+
+class FdroidMetadataScriptTest(unittest.TestCase):
+    """Run validate-fdroid-metadata.sh on a copy of the listing with a stub fdroidserver."""
+
+    def validate(self, find_stub: str) -> subprocess.CompletedProcess[str]:
+        with tempfile.TemporaryDirectory() as directory:
+            work = Path(directory)
+            android = work / "android"
+            listing = android / "fastlane/metadata/android"
+            shutil.copytree(FdroidListingTest.LISTING, listing)
+            (android / "fdroid").mkdir()
+            shutil.copy(RECIPE, android / "fdroid")
+            (android / "scripts").mkdir()
+            script = android / "scripts/validate-fdroid-metadata.sh"
+            shutil.copy(ROOT / "apps/android/scripts" / script.name, script)
+            # Portable CI checks out sources without *.png.
+            images = listing / "en-US/images"
+            images.mkdir(parents=True, exist_ok=True)
+            (images / "icon.png").write_bytes(b"png")
+            (images / "phoneScreenshots").mkdir(exist_ok=True)
+
+            config = work / "config"
+            config.mkdir()
+            for name in ("categories.yml", "antiFeatures.yml"):
+                (config / name).write_text("{}\n")
+            tools = work / "bin"
+            tools.mkdir()
+            for name, body in (("find", find_stub),
+                               ("fdroid", 'if [ "$1" = init ]; then : > config.yml; fi')):
+                (tools / name).write_text(f"#!/bin/sh\n{body}\n")
+                (tools / name).chmod(0o755)
+            return subprocess.run(
+                ["bash", str(script)], capture_output=True, text=True, timeout=30,
+                env={**os.environ, "PATH": f"{tools}{os.pathsep}{os.environ['PATH']}",
+                     "TMPDIR": directory, "FDROID_BIN": str(tools / "fdroid"),
+                     "FDROIDDATA_CONFIG_DIR": str(config)})
+
+    def test_screenshot_check_reads_the_whole_listing(self) -> None:
+        # More output than a pipe buffers: a reader that stops at the first match kills
+        # find with SIGPIPE, which pipefail reports as exit 141.
+        result = self.validate("exec seq 1 50000")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("Validated F-Droid metadata", result.stdout)
+
+    def test_screenshot_check_rejects_a_missing_or_unreadable_listing(self) -> None:
+        for stub in ("exit 0", "echo one.png; exit 1"):
+            with self.subTest(find=stub):
+                result = self.validate(stub)
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertNotIn("Validated F-Droid metadata", result.stdout)
 
 
 class FdroidRecipeTest(unittest.TestCase):
