@@ -31,7 +31,9 @@ for locale in en-US de-DE; do
   test -s "fastlane/metadata/android/$locale/full_description.txt"
 done
 test -s fastlane/metadata/android/en-US/images/icon.png
-find fastlane/metadata/android/en-US/images/phoneScreenshots -type f -name '*.png' | grep -q .
+# Not `find | grep -q`: grep exits at the first match and pipefail reports find's SIGPIPE (141).
+screenshots=$(find fastlane/metadata/android/en-US/images/phoneScreenshots -type f -name '*.png')
+test -n "$screenshots"
 
 work=$(mktemp -d "${TMPDIR:-/tmp}/healthmd-fdroid-metadata.XXXXXX")
 trap 'rm -rf "$work"' EXIT
