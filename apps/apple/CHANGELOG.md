@@ -13,6 +13,10 @@ runs, so pre-written notes stay invisible until a build reporting X.Y.Z runs. A 
 ### Added
 - On iPhone, the clinician report can now list your lab results from Apple Health: date, test, result, reference range and the lab's own flag. Turn on Lab results when you make the report.
 
+### Fixed
+- On iPhone, the messages Shortcuts shows after an export now appear in your app language.
+- On Android, automations that count sleep on the day your morning ends now use your chosen date format in Markdown, Obsidian Bases and CSV files.
+
 ## [4.1.8] - 2026-12-30
 
 ### Added
@@ -23,6 +27,10 @@ runs, so pre-written notes stay invisible until a build reporting X.Y.Z runs. A 
 - On Android, scheduled automations can include today's data along with previous days.
 - On Android, you can choose whether an automation waits its turn or skips a run when the previous one is still going.
 - On Android, folder and Google Drive exports can include a data dictionary file that describes your exported health data.
+- On Android, you can now export a single summary file covering your whole date range alongside your daily files.
+- On Android, you can choose to export only the range summary and skip the daily files.
+- On Android, scheduled automations can now update only the days whose health data changed instead of rewriting every recent day.
+- On Android, the Schedule page now shows details of the last run and has a Re-export everything option for a full refresh.
 
 ### Changed
 - On Android, you can now pick, add or edit saved API endpoints right on an automation's Output page instead of typing a URL.
